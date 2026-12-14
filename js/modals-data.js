@@ -126,7 +126,8 @@
       const s = K.state.settings;
       const f = (label, html) => K.field(label, html);
       const sound = (key, label) => '<div class="row"><div class="grow">' + f(label, K.select('sounds.' + key, K.SOUNDS, s.sounds[key], 'data-setting')) + '</div><button class="iconbtn" data-act="test-sound" data-key="' + key + '" aria-label="تجربة الصوت" style="align-self:flex-end">' + K.icon('sound') + '</button></div>';
-      return '<details open><summary>المباراة</summary><div>' +
+      return K.btn('install', 'تثبيت التطبيق على الهاتف', 'phone', 'primary block') +
+        '<details open><summary>المباراة</summary><div>' +
         f('مدة المباراة الافتراضية (دقيقة)', K.input('baseMin', s.baseMin, 'type="number" min="1" max="120" data-setting')) +
         '<div class="two">' + f('الفريق الأول', K.input('teams.0', s.teams[0], 'type="text" maxlength="24" data-setting')) + f('الفريق الثاني', K.input('teams.1', s.teams[1], 'type="text" maxlength="24" data-setting')) + '</div>' +
         f('عدد ركلات الجزاء', K.input('penCount', s.penCount, 'type="number" min="1" max="30" data-setting')) +
