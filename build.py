@@ -17,6 +17,11 @@ style = '<style>\n' + css + '</style>\n'
 body = between('<!--body-->', '<!--scripts-->')
 script = '<script>\n' + js + '</script>\n'
 
+import base64
+logo = 'data:image/png;base64,' + base64.b64encode((root / 'icons/logo-96.png').read_bytes()).decode()
+head = head.replace('icons/logo-96.png', logo)
+body = body.replace('icons/logo-96.png', logo)
+
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
 (dist / 'kora.html').write_text(
@@ -33,8 +38,7 @@ web = dist / 'web'
 web.mkdir(exist_ok=True)
 pwa_head = ('<link rel="manifest" href="manifest.webmanifest">\n'
             '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
-            '<link rel="icon" href="icon-192.png">\n'
-            '<meta name="theme-color" content="#0b120f">\n'
+                        '<meta name="theme-color" content="#0b120f">\n'
             '<meta name="apple-mobile-web-app-capable" content="yes">\n'
             '<meta name="apple-mobile-web-app-title" content="إدارة المباريات">\n')
 index = (dist / 'kora.html').read_text(encoding='utf-8').replace('</head>', pwa_head + '</head>', 1)
@@ -43,11 +47,14 @@ index = (dist / 'kora.html').read_text(encoding='utf-8').replace('</head>', pwa_
     'name': 'إدارة المباريات', 'short_name': 'المباريات', 'lang': 'ar', 'dir': 'rtl',
     'id': './', 'start_url': './', 'scope': './', 'display': 'standalone',
     'background_color': '#0b120f', 'theme_color': '#0b120f',
-    'icons': [{'src': f'icon-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png', 'purpose': p}
-              for n in (192, 512) for p in ('any', 'maskable')],
+    'icons': [{'src': f'{name}-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png', 'purpose': purpose}
+              for n in (192, 512) for name, purpose in (('icon', 'any'), ('maskable', 'maskable'))],
 }, ensure_ascii=False, indent=2), encoding='utf-8')
-for icon in (root / 'icons').glob('*.png'):
-    shutil.copy(icon, web / icon.name)
-version = hashlib.sha1(index.encode()).hexdigest()[:10]
+digest = hashlib.sha1(index.encode())
+for icon in sorted((root / 'icons').glob('*.png')):
+    if icon.name != 'logo-96.png':
+        shutil.copy(icon, web / icon.name)
+        digest.update(icon.read_bytes())
+version = digest.hexdigest()[:10]
 (web / 'sw.js').write_text((root / 'sw.js').read_text(encoding='utf-8').replace('__VERSION__', version), encoding='utf-8')
 print('built', len(files), 'scripts')

@@ -19,6 +19,7 @@
 | `js/sound.js` | الأصوات والاهتزاز وإبقاء الشاشة مضاءة |
 
 ## بعد أي تعديل
+    python3 make_icons.py     # عند تغيير صورة الأيقونة فقط
     python3 build.py          # يعيد بناء dist/
     node tests/e2e.js         # يحتاج Playwright
     node tests/pwa.js         # نسخة التثبيت
