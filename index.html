@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--head-->
+<title>إدارة المباريات</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<!--/head-->
+</head>
+<body>
+<!--body-->
+<div id="app" dir="rtl" lang="ar">
+  <header class="top">
+    <div class="brand">
+      <span class="logo" data-ic="ball"></span>
+      <div><h1>إدارة المباريات</h1><small id="sessionChip"></small></div>
+    </div>
+    <nav class="tools" aria-label="أدوات">
+      <button class="nav" data-act="draw"><span data-ic="shuffle"></span><span>القرعة</span></button>
+      <button class="nav" data-act="pens"><span data-ic="target"></span><span>الجزاء</span></button>
+      <button class="nav" data-act="sessions"><span data-ic="history"></span><span>الجلسات</span></button>
+      <button class="nav" data-act="settings"><span data-ic="gear"></span><span>الإعدادات</span></button>
+    </nav>
+  </header>
+
+  <div id="notices"></div>
+
+  <main class="layout">
+    <section class="col-match" aria-label="المباراة">
+      <div class="board" id="board"></div>
+
+      <div class="clock" id="clockCard">
+        <div class="clock-head">
+          <span class="phase" id="phase"></span>
+          <button class="chip" data-act="duration" id="durationChip"></button>
+        </div>
+        <div class="digits" dir="ltr"><span id="clockMain">00:00</span><span id="clockPlus"></span></div>
+        <div class="clock-sub" id="clockSub"></div>
+        <div class="timeline" id="timeline" aria-hidden="true"></div>
+        <button class="lost" data-act="stoppages" id="lostBox">
+          <span><small>التوقف الحالي</small><b id="lostNow" dir="ltr">00:00</b></span>
+          <span><small>إجمالي المهدر</small><b id="lostTotal" dir="ltr">00:00</b></span>
+          <span><small>مرات التوقف</small><b id="lostCount">0</b></span>
+        </button>
+      </div>
+
+      <div id="suggest"></div>
+
+      <div class="extras">
+        <div class="trio">
+          <button class="btn" data-act="alert-new"><span data-ic="bell"></span>إضافة حدث</button>
+          <button class="btn" data-act="timer-new"><span data-ic="timer"></span>إضافة مؤقت</button>
+          <button class="btn" data-act="templates"><span data-ic="layers"></span>القوالب</button>
+        </div>
+        <div id="quick" class="chips"></div>
+        <div id="timers" class="timers"></div>
+        <div id="nextAlert"></div>
+      </div>
+    </section>
+
+    <section class="col-side" aria-label="التقرير">
+      <div id="report" class="card"></div>
+      <div id="previous"></div>
+    </section>
+  </main>
+
+  <div id="scorerBar" hidden></div>
+  <div class="dock" id="dock"></div>
+  <div id="modalRoot"></div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+<!--scripts-->
+<script src="js/util.js"></script>
+<script src="js/time.js"></script>
+<script src="js/store.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/match.js"></script>
+<script src="js/report.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/modals.js"></script>
+<script src="js/modals-tools.js"></script>
+<script src="js/modals-data.js"></script>
+<script src="js/app.js"></script>
+<!--/scripts-->
+<!--/body-->
+</body>
+</html>
