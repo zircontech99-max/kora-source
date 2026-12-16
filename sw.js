@@ -1,5 +1,5 @@
 /* يعمل دون إنترنت: يعرض النسخة المخزنة فورًا ثم يحدّثها في الخلفية */
-const CACHE = 'matches-d777b05222';
+const CACHE = 'matches-e0f8b27e58';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-192.png', 'maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

@@ -198,6 +198,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
 .kick { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 2px dashed var(--line); background: none; padding: 0; font-size: 13px; color: var(--muted); }
 .kick.in { background: var(--accent); border: 0; color: var(--on-accent); }
 .kick.out { background: var(--danger); border: 0; color: #fff; }
+.shareimg { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); -webkit-touch-callout: default; user-select: auto; }
 .winner { text-align: center; font-weight: 800; font-size: 20px; background: var(--accent); color: var(--on-accent); border-radius: 12px; padding: 10px; animation: pop .4s ease both; }
 
 @media (min-width: 860px) {
@@ -333,6 +334,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     new: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     stack: '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/>',
     phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18h3"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
     sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 8a6 6 0 0 1 0 8"/>',
   };
   K.icon = (n) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + (P[n] || '') + '</svg>';
@@ -467,7 +469,6 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
 
   K.defaultSettings = () => ({
     baseMin: 15,
-    teams: ['الفريق الأبيض', 'الفريق الأسود'],
     penCount: 5,
     soundOn: true,
     volume: 0.8,
@@ -494,10 +495,35 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
 
   const seq = (label, n) => Array.from({ length: n }, (_, i) => label + (i + 1));
   const group = (id, name, items, count) => ({ id, name, count: count || 1, noRepeat: true, items: items.map((text) => ({ text, off: false })), used: [], last: [] });
-  const startGroup = () => {
-    const g = group('dstart', 'من يبدأ', ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع']);
-    g.items[3].off = true;
-    return g;
+  /* قرعة الفرق: عناصرها هي قائمة الفرق نفسها، وغير المفعّل منها مستبعد */
+  const startGroup = () => Object.assign(group('dstart', 'من يبدأ', []), { dynamic: 'teams' });
+
+  K.defaultTeams = () => [
+    { id: 'tm1', name: 'الفريق الأبيض', active: true },
+    { id: 'tm2', name: 'الفريق الأسود', active: true },
+    { id: 'tm3', name: 'الفريق الثالث', active: true },
+    { id: 'tm4', name: 'الفريق الرابع', active: false },
+  ];
+  /* اختيار فريقين مفعّلين للمباراة، مع تفضيل الفريقين السابقين إن بقيا مفعّلين */
+  K.pickPair = (teams, prev) => {
+    const act = teams.filter((t) => t.active);
+    const pair = (prev || []).map((id) => act.find((t) => t.id === id)).filter(Boolean);
+    for (const t of act) { if (pair.length >= 2) break; if (!pair.includes(t)) pair.push(t); }
+    return pair.slice(0, 2);
+  };
+  K.syncTeamDraw = (s) => {
+    let g = s.draws.find((x) => x.id === 'dstart');
+    if (!g) { g = startGroup(); s.draws.unshift(g); }
+    g.dynamic = 'teams';
+    const items = s.teams.map((t) => ({ text: t.name, off: !t.active }));
+    const sig = JSON.stringify(items);
+    if (g.sig === sig) return;
+    const usedNames = g.used.map((i) => g.items[i] && g.items[i].text);
+    const lastNames = g.last.map((i) => g.items[i] && g.items[i].text);
+    g.items = items;
+    g.used = items.map((x, i) => (!x.off && usedNames.includes(x.text) ? i : -1)).filter((i) => i >= 0);
+    g.last = lastNames.map((n) => items.findIndex((x) => x.text === n && !x.off)).filter((i) => i >= 0);
+    g.sig = sig;
   };
   K.defaultDraws = () => [
     startGroup(),
@@ -507,9 +533,10 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     group('dnum', 'أرقام', seq('', 10)),
   ];
 
-  K.newMatch = (s) => ({
+  K.newMatch = (s, pair) => ({
     id: K.uid(),
-    teams: s.teams.slice(),
+    teams: pair.map((t) => t.name),
+    teamIds: pair.map((t) => t.id),
     status: 'idle', // idle | running | paused | finished
     baseSec: Math.round(s.baseMin * 60),
     extraSec: 0,
@@ -529,11 +556,14 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
 
   function fresh() {
     const settings = K.defaultSettings();
-    return {
-      v: 1, settings, match: K.newMatch(settings), session: K.newSession(), history: [],
+    const teams = K.defaultTeams();
+    const st = {
+      v: 1, settings, teams, match: K.newMatch(settings, K.pickPair(teams)), session: K.newSession(), history: [],
       alerts: [], timers: [], templates: K.defaultTemplates(), draws: K.defaultDraws(), undo: [],
       ui: { reportOpen: false, drawId: 'dnames' },
     };
+    K.syncTeamDraw(st);
+    return st;
   }
   K.freshState = fresh;
 
@@ -542,8 +572,17 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     const s = Object.assign(base, data);
     s.settings = Object.assign(K.defaultSettings(), data.settings);
     s.settings.sounds = Object.assign(K.defaultSettings().sounds, data.settings && data.settings.sounds);
-    const i = s.draws.findIndex((g) => g.id === 'dstart' && g.items.map((x) => x.text).join('|') === 'الفريق الأول|الفريق الثاني');
-    if (i >= 0) s.draws[i] = startGroup();
+    if (!Array.isArray(data.teams) || data.teams.length < 2) {
+      /* بيانات من نسخة سابقة كان فيها فريقان فقط */
+      s.teams = K.defaultTeams();
+      (s.match.teams || []).slice(0, 2).forEach((n, i) => { if (n) s.teams[i].name = n; });
+      s.match.teamIds = [s.teams[0].id, s.teams[1].id];
+    }
+    if (!Array.isArray(s.match.teamIds) || s.match.teamIds.length !== 2) {
+      const ids = (s.match.teams || []).map((n) => (s.teams.find((t) => t.name === n) || {}).id);
+      s.match.teamIds = ids[0] && ids[1] ? ids : K.pickPair(s.teams).map((t) => t.id);
+    }
+    K.syncTeamDraw(s);
     return s;
   }
   K.validState = (d) => !!(d && d.v === 1 && d.match && Array.isArray(d.match.segments) && d.session && Array.isArray(d.history));
@@ -827,9 +866,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
 
   const resetForNew = () => {
     const s = K.state;
-    const prevTeams = s.match.teams.slice();
-    s.match = K.newMatch(s.settings);
-    s.match.teams = prevTeams;
+    s.match = K.newMatch(s.settings, K.pickPair(s.teams, s.match.teamIds));
     s.alerts.forEach((a) => { a.since = 0; });
     s.timers = s.timers.filter((t) => t.status !== 'done');
     s.undo = [];
@@ -850,7 +887,9 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     s.history.unshift(s.session);
     s.session = K.newSession();
     resetForNew();
-    s.match.teams = s.settings.teams.slice();
+    const pair = K.pickPair(s.teams);
+    s.match.teams = pair.map((t) => t.name);
+    s.match.teamIds = pair.map((t) => t.id);
     s.alerts = [];
     s.timers = [];
     K.changed();
@@ -1086,7 +1125,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     K.html($('board'), [0, 1].map((i) => {
       const scorers = m.goals.filter((g) => g.team === i && g.scorer).map((g) => K.esc(g.scorer)).join('، ');
       return '<div class="team" style="--c:var(--' + (i ? 'b' : 'a') + ')">' +
-        '<button class="name" data-act="teams" title="تعديل الأسماء">' + K.esc(m.teams[i]) + '</button>' +
+        '<button class="name" data-act="teams" title="الفرق">' + K.esc(m.teams[i]) + '</button>' +
         '<button class="score" data-act="score" aria-label="تعديل النتيجة">' + score[i] + '</button>' +
         '<div class="scorers">' + scorers + '</div>' +
         '<button class="goal" data-act="goal" data-team="' + i + '">' + K.icon('ball') + 'هدف</button></div>';
@@ -1100,10 +1139,10 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     const undo = btn('undo', 'تراجع', 'undo', '', K.state.undo.length ? '' : 'disabled');
     if (m.status === 'idle') {
       main = btn('start', 'بدء المباراة', 'play', 'primary big');
-      minor = btn('duration', 'المدة', 'timer') + btn('teams', 'الفريقان', 'edit') + undo + btn('end-session', 'إنهاء الجلسة', 'flag', '', K.state.session.matches.length ? '' : 'disabled');
+      minor = btn('duration', 'المدة', 'timer') + btn('teams', 'الفرق', 'edit') + undo + btn('end-session', 'إنهاء الجلسة', 'flag', '', K.state.session.matches.length ? '' : 'disabled');
     } else if (m.status === 'finished') {
       main = btn('new-match', 'مباراة جديدة', 'new', 'primary big') + btn('pens', 'ركلات الجزاء', 'target');
-      minor = btn('score', 'تعديل النتيجة', 'edit') + btn('copy-report', 'نسخ التقرير', 'copy') + undo + btn('end-session', 'إنهاء الجلسة', 'flag', 'danger');
+      minor = btn('score', 'تعديل النتيجة', 'edit') + btn('share-img', 'مشاركة صورة', 'share') + undo + btn('end-session', 'إنهاء الجلسة', 'flag', 'danger');
     } else {
       const paused = m.status === 'paused';
       main = paused
@@ -1227,7 +1266,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     K.html($('repSummary'), K.summaryHTML(m, now));
     const body = $('repBody');
     body.hidden = !open;
-    if (open) K.html(body, K.detailsHTML(m, Math.floor(now / 1000) * 1000) + '<div class="row">' + btn('copy-report', 'نسخ التقرير', 'copy', 'sm') + btn('save-report', 'تصدير كنص', 'save', 'sm') + '</div>');
+    if (open) K.html(body, K.detailsHTML(m, Math.floor(now / 1000) * 1000) + '<div class="row">' + btn('share-img', 'مشاركة كصورة', 'share', 'sm') + btn('copy-report', 'نسخ التقرير', 'copy', 'sm') + btn('save-report', 'تصدير كنص', 'save', 'sm') + '</div>');
   }
 
   function previous() {
@@ -1276,6 +1315,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
   };
 
   K.changed = () => {
+    K.syncTeamDraw(K.state);
     K.save();
     K.render();
     K.wakeLock();
@@ -1411,22 +1451,6 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     const sec = K.parseTime(d.min, d.sec);
     if (!sec) return K.toast('أدخل مدة أكبر من صفر');
     K.setBase(sec);
-    K.closeModal();
-  };
-
-  K.modals.teams = {
-    title: 'أسماء الفريقين',
-    body: () => {
-      const m = K.state.match;
-      return '<form data-form="teams" style="display:flex;flex-direction:column;gap:12px">' +
-        K.field('الفريق الأول', K.input('t0', m.teams[0], 'type="text" maxlength="24" required')) +
-        K.field('الفريق الثاني', K.input('t1', m.teams[1], 'type="text" maxlength="24" required')) +
-        K.check('def', false, 'اجعلها الأسماء الافتراضية') + '<button class="btn primary">حفظ الأسماء</button></form>';
-    },
-  };
-  K.forms.teams = (d) => {
-    const names = [d.t0.trim() || 'الفريق الأول', d.t1.trim() || 'الفريق الثاني'];
-    K.commit('تغيير أسماء الفريقين', () => { K.state.match.teams = names; if (d.def) K.state.settings.teams = names.slice(); });
     K.closeModal();
   };
 
@@ -1741,20 +1765,29 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       if (!g) return chips + '<p class="empty">أنشئ قرعة واكتب خياراتها.</p>';
       const active = g.items.filter((x) => !x.off).length;
       const left = g.items.filter((x, i) => !x.off && !g.used.includes(i)).length;
+      const dyn = g.dynamic === 'teams';
       return chips + '<div class="result" id="drawResult" aria-live="polite">' + (g.last.length ? names(g, g.last) : '<span class="empty">اضغط «اسحب» لإظهار النتيجة</span>') + '</div>' +
         '<button class="btn primary block" data-act="draw-go" style="min-height:54px;font-size:19px" ' + (active ? '' : 'disabled') + '>' + K.icon('shuffle') + 'اسحب</button>' +
-        '<div class="row">' + (g.last.length ? K.btn('draw-redo', 'أعد هذه القرعة', 'reset', 'sm') : '') + K.btn('draw-reset', 'بدء دورة جديدة', 'undo', 'sm') + '</div>' +
+        '<div class="row">' + (dyn && g.last.length === 2 && !K.state.match.startedAt ? K.btn('draw-apply', 'اعتمدهما للمباراة', 'check', 'sm primary') : '') + (g.last.length ? K.btn('draw-redo', 'أعد هذه القرعة', 'reset', 'sm') : '') + K.btn('draw-reset', 'بدء دورة جديدة', 'undo', 'sm') + '</div>' +
         '<div class="row"><span>عدد المسحوبين</span><button class="iconbtn" data-act="draw-count" data-d="-1" aria-label="أقل">' + K.icon('minus') + '</button><b>' + g.count + '</b><button class="iconbtn" data-act="draw-count" data-d="1" aria-label="أكثر">' + K.icon('plus') + '</button></div>' +
         K.check('noRepeat', g.noRepeat, 'لا تكرر حتى تنتهي كل الخيارات' + (g.noRepeat ? ' (المتبقي ' + left + ' من ' + active + ')' : ''), 'data-draw-repeat') +
-        '<div><small>اضغط على خيار لاستبعاده أو إعادته</small><div class="chips">' + g.items.map((x, i) => '<button class="chip' + (x.off ? ' off' : '') + '" data-act="draw-toggle" data-i="' + i + '">' + K.esc(x.text) + (g.noRepeat && g.used.includes(i) ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
-        K.btn('draw-edit', 'تعديل الخيارات', 'edit');
+        '<div><small>' + (dyn ? 'اضغط على فريق لتفعيله أو إيقافه. غير المفعّل لا يدخل القرعة.' : 'اضغط على خيار لاستبعاده أو إعادته') + '</small><div class="chips">' + g.items.map((x, i) => '<button class="chip' + (x.off ? ' off' : '') + '" data-act="draw-toggle" data-i="' + i + '">' + K.esc(x.text) + (g.noRepeat && g.used.includes(i) ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
+        (dyn ? K.btn('teams', 'إدارة الفرق', 'edit') : K.btn('draw-edit', 'تعديل الخيارات', 'edit'));
     },
   };
   K.acts.draw = () => K.openModal('draw');
   const after = () => { K.save(); K.refreshModal(); };
   K.acts['draw-group'] = (el) => { if (rolling) return; K.state.ui.drawId = el.dataset.id; after(); };
   K.acts['draw-count'] = (el) => { const g = current(); g.count = Math.max(1, Math.min(g.items.length || 1, g.count + Number(el.dataset.d))); after(); };
-  K.acts['draw-toggle'] = (el) => { if (rolling) return; const x = current().items[Number(el.dataset.i)]; x.off = !x.off; current().last = []; after(); };
+  K.acts['draw-toggle'] = (el) => {
+    if (rolling) return;
+    if (current().dynamic === 'teams') { K.toggleTeam(K.state.teams[Number(el.dataset.i)].id); return K.refreshModal(); }
+    const x = current().items[Number(el.dataset.i)]; x.off = !x.off; current().last = []; after();
+  };
+  K.acts['draw-apply'] = () => {
+    const ids = current().last.map((i) => K.state.teams[i].id);
+    if (ids.length === 2 && K.setMatchTeams(ids)) { K.toast('المباراة بين ' + K.state.match.teams.join(' و ')); K.refreshModal(); }
+  };
   K.acts['draw-reset'] = () => { if (rolling) return; const g = current(); g.used = []; g.last = []; after(); K.toast('بدأت دورة جديدة'); };
   const roll = () => {
     const g = current();
@@ -1931,7 +1964,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       return '<div class="summary" style="padding-inline:0">' + K.sessionSummary(s.matches).map(([a, b]) => '<span>' + K.esc(a) + '</span><span>' + K.esc(b) + '</span>').join('') + '</div><div>' +
         s.matches.map((m, i) => '<div class="item"><button class="grow" data-act="view-match" data-sid="' + s.id + '" data-mid="' + m.id + '"><b>' + K.esc(K.scoreLine(m)) + '</b><small>المباراة ' + (i + 1) + ' · ' + K.clockTime(m.startedAt) + '</small></button>' +
           '<button class="iconbtn" data-act="del-match" data-sid="' + s.id + '" data-mid="' + m.id + '" aria-label="حذف المباراة">' + K.icon('trash') + '</button></div>').join('') + '</div>' +
-        '<div class="row">' + K.btn('copy-session', 'نسخ الملخص والتقارير', 'copy', '', 'data-sid="' + s.id + '"') + K.btn('save-session', 'تصدير كنص', 'save', '', 'data-sid="' + s.id + '"') + '</div>';
+        '<div class="row">' + K.btn('share-session-img', 'مشاركة كصورة', 'share', 'primary', 'data-sid="' + s.id + '"') + K.btn('copy-session', 'نسخ الملخص والتقارير', 'copy', '', 'data-sid="' + s.id + '"') + K.btn('save-session', 'تصدير كنص', 'save', '', 'data-sid="' + s.id + '"') + '</div>';
     },
   };
   K.modals.match = {
@@ -1940,7 +1973,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       const m = findMatch(p.sid, p.mid);
       if (!m) return '<p class="empty">حُذفت هذه المباراة.</p>';
       const d = 'data-sid="' + p.sid + '" data-mid="' + p.mid + '"';
-      return K.detailsHTML(m, m.endedAt || Date.now()) + '<div class="row">' + K.btn('copy-match', 'نسخ', 'copy', '', d) + K.btn('save-match', 'تصدير كنص', 'save', '', d) + K.btn('del-match', 'حذف المباراة', 'trash', 'danger', d) + '</div>';
+      return K.detailsHTML(m, m.endedAt || Date.now()) + '<div class="row">' + K.btn('share-img', 'مشاركة كصورة', 'share', 'primary', d) + K.btn('copy-match', 'نسخ', 'copy', '', d) + K.btn('save-match', 'تصدير كنص', 'save', '', d) + K.btn('del-match', 'حذف المباراة', 'trash', 'danger', d) + '</div>';
     },
   };
   K.acts.sessions = () => K.openModal('sessions');
@@ -1998,7 +2031,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       return K.btn('install', 'تثبيت التطبيق على الهاتف', 'phone', 'primary block') +
         '<details open><summary>المباراة</summary><div>' +
         f('مدة المباراة الافتراضية (دقيقة)', K.input('baseMin', s.baseMin, 'type="number" min="1" max="120" data-setting')) +
-        '<div class="two">' + f('الفريق الأول', K.input('teams.0', s.teams[0], 'type="text" maxlength="24" data-setting')) + f('الفريق الثاني', K.input('teams.1', s.teams[1], 'type="text" maxlength="24" data-setting')) + '</div>' +
+        K.btn('teams', 'إدارة الفرق (' + K.state.teams.filter((t) => t.active).length + ' مفعّلة من ' + K.state.teams.length + ')', 'edit', 'block') +
         f('عدد ركلات الجزاء', K.input('penCount', s.penCount, 'type="number" min="1" max="30" data-setting')) +
         K.check('askScorer', s.askScorer, 'اسأل عن اسم مسجل الهدف', 'data-setting') + '</div></details>' +
         '<details><summary>التنبيهات والأصوات</summary><div>' + K.check('soundOn', s.soundOn, 'تشغيل الأصوات', 'data-setting') + K.check('vibrate', s.vibrate, 'الاهتزاز (الهواتف المدعومة)', 'data-setting') +
@@ -2030,11 +2063,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     }
     if (name === 'volume') v = Number(v);
     if (name.startsWith('sounds.')) s.sounds[name.slice(7)] = v;
-    else if (name.startsWith('teams.')) {
-      const i = Number(name.slice(6));
-      s.teams[i] = v.trim() || K.defaultSettings().teams[i];
-      if (m.status === 'idle') m.teams[i] = s.teams[i];
-    } else s[name] = v;
+    else s[name] = v;
     if (name === 'baseMin' && m.status === 'idle') m.baseSec = Math.round(v * 60);
     if (name === 'penCount' && !m.pens.kicks.length) m.pens.count = v;
     K.changed();
@@ -2065,6 +2094,314 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     K.changed();
     K.closeAll();
   });
+})();
+
+/* الفرق: قائمة بأي عدد (لا يقل عن 2)، تفعيل وإيقاف، واختيار فريقي كل مباراة */
+(function () {
+  const K = window.K;
+  const byId = (id) => K.state.teams.find((t) => t.id === id);
+  const match = () => K.state.match;
+  const inMatch = (id) => match().teamIds.includes(id);
+  const locked = () => !!match().startedAt;
+  const activeCount = () => K.state.teams.filter((t) => t.active).length;
+  const NAME_MAX = 24;
+
+  const repick = () => {
+    if (locked()) return;
+    const pair = K.pickPair(K.state.teams, match().teamIds);
+    match().teamIds = pair.map((t) => t.id);
+    match().teams = pair.map((t) => t.name);
+  };
+  const nameTaken = (name, except) => K.state.teams.some((t) => t.id !== except && t.name === name);
+
+  K.addTeam = (name) => {
+    name = name.trim().slice(0, NAME_MAX);
+    if (!name) { K.toast('اكتب اسم الفريق'); return false; }
+    if (nameTaken(name)) { K.toast('يوجد فريق بهذا الاسم'); return false; }
+    K.state.teams.push({ id: K.uid(), name, active: true });
+    K.changed();
+    return true;
+  };
+
+  K.renameTeam = (id, name) => {
+    const t = byId(id);
+    name = name.trim().slice(0, NAME_MAX);
+    if (!t || name === t.name) return false;
+    if (!name) { K.toast('اكتب اسم الفريق'); return false; }
+    if (nameTaken(name, id)) { K.toast('يوجد فريق بهذا الاسم'); return false; }
+    t.name = name;
+    match().teamIds.forEach((x, i) => { if (x === id) match().teams[i] = name; });
+    K.changed();
+    return true;
+  };
+
+  K.toggleTeam = (id) => {
+    const t = byId(id);
+    if (!t) return false;
+    if (t.active) {
+      if (activeCount() <= 2) { K.toast('يجب أن يبقى فريقان مفعّلان على الأقل'); return false; }
+      if (inMatch(id) && locked()) { K.toast('هذا الفريق يلعب المباراة الحالية'); return false; }
+      t.active = false;
+      if (inMatch(id)) repick();
+    } else t.active = true;
+    K.changed();
+    return true;
+  };
+
+  K.removeTeam = (id) => {
+    const t = byId(id);
+    if (!t) return;
+    if (K.state.teams.length <= 2) return K.toast('لا يقل عدد الفرق عن اثنين');
+    if (t.active && activeCount() <= 2) return K.toast('يجب أن يبقى فريقان مفعّلان على الأقل');
+    if (inMatch(id) && locked()) return K.toast('هذا الفريق يلعب المباراة الحالية');
+    K.confirm({ title: 'حذف الفريق', text: 'حذف «' + t.name + '» من قائمة الفرق؟ تبقى المباريات السابقة كما هي.', ok: 'حذف', danger: true }, () => {
+      K.state.teams = K.state.teams.filter((x) => x.id !== id);
+      repick();
+      K.changed();
+      K.refreshModal();
+    });
+  };
+
+  K.setMatchTeams = (ids) => {
+    if (locked()) { K.toast('المباراة بدأت. اختر الفريقين من «مباراة جديدة»'); return false; }
+    if (ids[0] === ids[1] || !ids.every((id) => byId(id) && byId(id).active)) { K.toast('اختر فريقين مختلفين ومفعّلين'); return false; }
+    return K.commit('اختيار فريقي المباراة', () => {
+      match().teamIds = ids.slice();
+      match().teams = ids.map((id) => byId(id).name);
+    });
+  };
+
+  K.modals.teams = {
+    title: 'الفرق',
+    body: () => {
+      const m = match();
+      const lock = locked();
+      const opts = Object.fromEntries(K.state.teams.filter((t) => t.active || m.teamIds.includes(t.id)).map((t) => [t.id, t.name]));
+      const sel = (name, i) => K.field(i ? 'الفريق الثاني' : 'الفريق الأول', K.select(name, opts, m.teamIds[i], lock ? 'disabled' : 'data-autosubmit'));
+      const rows = K.state.teams.map((t) => '<div class="item"><input type="checkbox" data-team-active="' + t.id + '"' + (t.active ? ' checked' : '') + ' aria-label="مفعّل">' +
+        '<input type="text" value="' + K.esc(t.name) + '" maxlength="' + NAME_MAX + '" data-team-name="' + t.id + '" aria-label="اسم الفريق">' +
+        (inMatch(t.id) ? '<span class="chip on" style="min-height:26px;padding:0 8px">يلعب</span>' : '') +
+        '<button class="iconbtn" data-act="team-del" data-id="' + t.id + '" aria-label="حذف الفريق">' + K.icon('trash') + '</button></div>').join('');
+      return '<h3>فريقا هذه المباراة</h3><form data-form="matchTeams" class="two">' + sel('a', 0) + sel('b', 1) + '</form>' +
+        (lock ? '<small>المباراة بدأت، فالفريقان ثابتان. اضغط «مباراة جديدة» لاختيار فريقين آخرين.</small>' : '') +
+        '<h3>كل الفرق (' + K.state.teams.length + ')</h3><small>أوقف الفريق الذي لا يلعب اليوم بدل حذفه. غير المفعّل لا يظهر في اختيار المباراة ويُستبعد من القرعة.</small>' +
+        '<div>' + rows + '</div>' +
+        '<form data-form="addTeam" class="row"><input class="grow" style="width:auto" type="text" name="name" maxlength="' + NAME_MAX + '" placeholder="اسم فريق جديد" autocomplete="off"><button class="btn primary">' + K.icon('plus') + 'إضافة</button></form>';
+    },
+  };
+  K.forms.matchTeams = (d) => { K.setMatchTeams([d.a, d.b]); K.refreshModal(); };
+  K.forms.addTeam = (d, form) => { if (K.addTeam(d.name)) { K.refreshModal(); } };
+  K.acts['team-del'] = (el) => K.removeTeam(el.dataset.id);
+})();
+
+/* مشاركة النتائج كصورة: تُرسم على canvas بعرض 1080 بكسل ثم تُشارك أو تُحفظ */
+(function () {
+  const K = window.K;
+  const T = K.time;
+  const FAM = 'Tajawal, "Segoe UI", Tahoma, system-ui, sans-serif';
+  const NUM = '"Barlow Semi Condensed", "Roboto Condensed", Tajawal, system-ui, sans-serif';
+  const C = { bg: '#0b120f', card: '#13211a', fg: '#edf5ef', muted: '#93a89b', line: '#2a3b31', accent: '#3ddc84', a: '#62b6ff', b: '#ff8a65' };
+  const W = 1080;
+  const inArtifact = !!(window.claude && window.claude.use);
+
+  const fontsReady = () => Promise.race([
+    Promise.all(['700 40px Tajawal', '500 30px Tajawal', '700 120px "Barlow Semi Condensed"'].map((f) => document.fonts.load(f, '٠1م').catch(() => {}))),
+    new Promise((r) => setTimeout(r, 1200)),
+  ]);
+
+  function text(ctx, s, x, y, o) {
+    o = o || {};
+    let size = o.size || 36;
+    const w = o.weight || 500;
+    const fam = o.fam || FAM;
+    ctx.font = w + ' ' + size + 'px ' + fam;
+    if (o.maxW) while (ctx.measureText(s).width > o.maxW && size > 14) { size -= 2; ctx.font = w + ' ' + size + 'px ' + fam; }
+    ctx.fillStyle = o.color || C.fg;
+    ctx.textAlign = o.align || 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(s, x, y);
+  }
+  function box(ctx, x, y, w, h, r, fill, stroke) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  const minuteLabel = (m, ms) => {
+    const reg = T.regularMs(m);
+    const n = ms > reg && m.injurySec > 0 ? Math.ceil(reg / 60000) + '+' + (Math.floor((ms - reg) / 60000) + 1) : Math.floor(ms / 60000) + 1;
+    return '‎' + n + '′';
+  };
+
+  function frame(ctx, H, dateText) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#12231a');
+    g.addColorStop(1, C.bg);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(61,220,132,.08)';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(W / 2, H + 80, 420, 0, Math.PI * 2); ctx.stroke();
+    
+    const logo = document.querySelector('img.logo');
+    if (logo && logo.complete && logo.naturalWidth) ctx.drawImage(logo, W - 140, 48, 80, 80);
+    text(ctx, 'إدارة المباريات', W - 160, 104, { size: 44, weight: 800, align: 'right' });
+    text(ctx, dateText, 60, 104, { size: 30, color: C.muted, align: 'left' });
+  }
+
+  function matchCard(m) {
+    const now = m.endedAt || Date.now();
+    const score = T.score(m);
+    const pens = m.pens.kicks.length ? T.pens(m.pens) : null;
+    const H = pens ? 1480 : 1340;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    ctx.direction = 'rtl';
+    frame(ctx, H, K.dateLabel(m.startedAt || Date.now()));
+
+    text(ctx, m.status === 'finished' ? 'النتيجة النهائية' : 'النتيجة الحالية', W / 2, 250, { size: 34, color: C.muted });
+    const col = [W * 0.74, W * 0.26];
+    const colr = [C.a, C.b];
+    const lead = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
+    [0, 1].forEach((i) => {
+      text(ctx, m.teams[i], col[i], 350, { size: 54, weight: 800, color: colr[i], maxW: 400 });
+      ctx.globalAlpha = m.status === 'finished' && lead >= 0 && lead !== i ? 0.6 : 1;
+      text(ctx, String(score[i]), col[i], 610, { size: 300, weight: 700, color: colr[i], fam: NUM });
+      ctx.globalAlpha = 1;
+    });
+    text(ctx, '-', W / 2, 560, { size: 150, weight: 700, color: C.muted, fam: NUM });
+
+    let y = 700;
+    if (pens) {
+      box(ctx, 120, y, W - 240, 190, 28, C.card, C.line);
+      text(ctx, 'ركلات الجزاء', W / 2, y + 52, { size: 30, color: C.muted });
+      [0, 1].forEach((i) => text(ctx, String(pens.score[i]), col[i], y + 140, { size: 84, weight: 700, color: colr[i], fam: NUM }));
+      text(ctx, '-', W / 2, y + 130, { size: 70, color: C.muted, fam: NUM });
+      if (pens.winner != null) text(ctx, 'الفائز: ' + m.teams[pens.winner], W / 2, y + 178, { size: 28, weight: 700, color: C.accent, maxW: 360 });
+      y += 230;
+    }
+
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(W - 60, y); ctx.moveTo(W / 2, y + 30); ctx.lineTo(W / 2, y + 400); ctx.stroke();
+    [0, 1].forEach((i) => {
+      const goals = m.goals.filter((g) => g.team === i).sort((a, b) => a.matchMs - b.matchMs);
+      if (!goals.length) return text(ctx, '—', col[i], y + 90, { size: 40, color: C.muted });
+      goals.slice(0, 6).forEach((g, k) => text(ctx, (g.scorer || 'هدف') + '  ' + minuteLabel(m, g.matchMs), col[i], y + 80 + k * 62, { size: 38, weight: 500, maxW: 440 }));
+      if (goals.length > 6) text(ctx, '+ ' + (goals.length - 6) + ' أهداف', col[i], y + 80 + 6 * 62, { size: 28, color: C.muted });
+    });
+
+    const sy = H - 280;
+    const stats = [['زمن المباراة', K.fmt(T.elapsed(m, now))], ['الوقت المهدر', K.fmt(T.lost(m, now))], ['مرات التوقف', String(m.stoppages.length)]];
+    stats.forEach(([label, v], k) => {
+      const x = W - 85 - 290 - k * 310;
+      box(ctx, x, sy, 290, 150, 24, C.card, C.line);
+      text(ctx, label, x + 145, sy + 46, { size: 28, color: C.muted });
+      text(ctx, v, x + 145, sy + 118, { size: 66, weight: 700, fam: NUM });
+    });
+    const foot = (m.startedAt ? 'بدأت ' + K.clockTime(m.startedAt) : '') + (m.endedAt ? '  ·  انتهت ' + K.clockTime(m.endedAt) : '');
+    if (foot) text(ctx, foot, W / 2, H - 50, { size: 28, color: C.muted });
+    return cv;
+  }
+
+  function sessionCard(s) {
+    const list = s.matches;
+    const shown = list.slice(0, 12);
+    const sum = K.sessionSummary(list);
+    const H = 320 + shown.length * 128 + (list.length > shown.length ? 60 : 0) + 70 + sum.length * 62 + 60;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    ctx.direction = 'rtl';
+    frame(ctx, H, K.dateLabel(K.sessionDate(s)));
+    text(ctx, 'نتائج الجلسة', W / 2, 250, { size: 44, weight: 800 });
+    let y = 290;
+    shown.forEach((m) => {
+      const sc = T.score(m);
+      const p = m.pens.kicks.length ? T.pens(m.pens) : null;
+      const win = sc[0] !== sc[1] ? (sc[0] > sc[1] ? 0 : 1) : p ? p.winner : null;
+      box(ctx, 60, y, W - 120, 108, 26, C.card, C.line);
+      text(ctx, m.teams[0], W / 2 + 130, y + 68, { size: 40, weight: win === 0 ? 800 : 500, color: win === 0 ? C.a : C.fg, align: 'left', maxW: W - 60 - 40 - (W / 2 + 130) });
+      text(ctx, m.teams[1], W / 2 - 130, y + 68, { size: 40, weight: win === 1 ? 800 : 500, color: win === 1 ? C.b : C.fg, align: 'right', maxW: W / 2 - 130 - 100 });
+      text(ctx, String(sc[0]), W / 2 + 62, y + 70, { size: 62, weight: 700, fam: NUM, color: C.a });
+      text(ctx, '-', W / 2, y + 64, { size: 46, color: C.muted, fam: NUM });
+      text(ctx, String(sc[1]), W / 2 - 62, y + 70, { size: 62, weight: 700, fam: NUM, color: C.b });
+      if (p) text(ctx, 'جزاء ' + p.score[0] + ' - ' + p.score[1], W / 2, y + 98, { size: 22, color: C.accent });
+      y += 128;
+    });
+    if (list.length > shown.length) { text(ctx, 'و ' + (list.length - shown.length) + ' مباريات أخرى', W / 2, y + 20, { size: 30, color: C.muted }); y += 60; }
+    y += 30;
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(W - 60, y); ctx.stroke();
+    y += 66;
+    sum.forEach(([label, v]) => {
+      text(ctx, label, W - 80, y, { size: 34, color: C.muted, align: 'right', maxW: 420 });
+      text(ctx, String(v), 80, y, { size: 36, weight: 700, align: 'left', maxW: 480 });
+      y += 62;
+    });
+    return cv;
+  }
+
+  K.makeImage = async (kind, obj) => {
+    await fontsReady();
+    const cv = kind === 'session' ? sessionCard(obj) : matchCard(obj);
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('canvas');
+    return { blob, dataUrl: cv.toDataURL('image/png'), width: cv.width, height: cv.height };
+  };
+
+  /* النافذة: معاينة + مشاركة + حفظ + نسخ */
+  let img = null;
+  const fileDate = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + K.pad(d.getMonth() + 1) + '-' + K.pad(d.getDate()); };
+
+  K.shareImage = async (kind, obj, name) => {
+    K.toast('جارٍ تجهيز الصورة');
+    try {
+      img = Object.assign(await K.makeImage(kind, obj), { name });
+      K.openModal('shareImg');
+    } catch (e) { K.toast('تعذّر إنشاء الصورة'); }
+  };
+
+  K.modals.shareImg = {
+    title: 'مشاركة كصورة',
+    body: () => !img ? '' : '<img class="shareimg" alt="صورة النتيجة" src="' + img.dataUrl + '">' +
+      '<div class="row">' + K.btn('img-share', 'مشاركة', 'share', 'primary grow') + K.btn('img-save', 'حفظ', 'save') + (navigator.clipboard && window.ClipboardItem ? K.btn('img-copy', 'نسخ', 'copy') : '') + '</div>' +
+      '<small>إن لم تظهر المشاركة، اضغط مطولًا على الصورة لحفظها.</small>',
+  };
+
+  const save = async () => {
+    try {
+      if (K.downloads) { await K.downloads.save({ filename: img.name, data: img.blob }); return K.toast('تم حفظ الصورة'); }
+      if (inArtifact) return K.toast('اضغط مطولًا على الصورة لحفظها');
+      const a = document.createElement('a');
+      a.href = img.dataUrl; a.download = img.name; a.click();
+    } catch (e) { if (!e || e.code !== 'declined') K.toast('تعذّر الحفظ. اضغط مطولًا على الصورة'); }
+  };
+  K.acts['img-save'] = save;
+  K.acts['img-share'] = async () => {
+    const file = new File([img.blob], img.name, { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'نتيجة المباراة' });
+      else await save();
+    } catch (e) { if (!e || e.name !== 'AbortError') await save(); }
+  };
+  K.acts['img-copy'] = async () => {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': img.blob })]); K.toast('تم نسخ الصورة'); }
+    catch (e) { K.toast('تعذّر النسخ. اضغط مطولًا على الصورة'); }
+  };
+
+  const sessions = () => (K.state.session.matches.length ? [K.state.session] : []).concat(K.state.history);
+  K.acts['share-img'] = (el) => {
+    let m = K.state.match;
+    if (el.dataset.mid) { const s = sessions().find((x) => x.id === el.dataset.sid); m = s && s.matches.find((x) => x.id === el.dataset.mid); }
+    if (!m) return;
+    if (!m.startedAt) return K.toast('ابدأ المباراة أولًا');
+    K.shareImage('match', m, 'match-' + fileDate(m.startedAt) + '.png');
+  };
+  K.acts['share-session-img'] = (el) => {
+    const s = sessions().find((x) => x.id === el.dataset.sid);
+    if (s && s.matches.length) K.shareImage('session', s, 'session-' + fileDate(K.sessionDate(s)) + '.png');
+  };
 })();
 
 /* تثبيت التطبيق على الهاتف (PWA). التثبيت المباشر يعمل في النسخة المرفوعة على استضافة HTTPS */
@@ -2157,7 +2494,9 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.dataset.quick) K.toggleQuick(el.dataset.quick, el.checked);
+    if (el.dataset.teamActive) { K.toggleTeam(el.dataset.teamActive); K.refreshModal(); }
+    else if (el.dataset.teamName) { K.renameTeam(el.dataset.teamName, el.value); K.refreshModal(); }
+    else if (el.dataset.quick) K.toggleQuick(el.dataset.quick, el.checked);
     else if (el.hasAttribute('data-setting')) K.applySetting(el);
     else if (el.hasAttribute('data-autosubmit')) el.form.requestSubmit();
     else if (el.hasAttribute('data-pen-count')) K.setPenCount(Math.round(Number(el.value)));
