@@ -45,7 +45,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .brand small { display: block; font-size: 12px; white-space: nowrap; }
 .brand h1 { font-size: 16px; font-weight: 800; white-space: nowrap; }
 .logo { width: 40px; height: 40px; flex: none; }
-.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; flex: 0 1 216px; }
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; flex: 0 1 168px; }
 .nav { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; color: var(--muted); padding: 4px 1px; border-radius: 10px; font-size: 11px; white-space: nowrap; min-height: 46px; }
 .nav:hover { background: var(--raised); color: var(--fg); }
 .nav .ic { font-size: 17px; }
@@ -120,6 +120,9 @@ b, .num { font-variant-numeric: tabular-nums; }
 .suggest h3 { font-size: 15px; margin-bottom: 8px; }
 .suggest .row > .btn { flex: 1; }
 
+.foot { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 22px; padding: 16px 8px 4px; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font-size: 13px; }
+.foot p { margin: 0; text-wrap: balance; }
+.foot .foot-last { margin-top: 6px; color: var(--accent); font-size: 18px; font-weight: 800; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .row.end { justify-content: flex-end; }
 .grow { flex: 1; min-width: 0; }
@@ -130,7 +133,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .dock .main .btn { min-height: 62px; font-size: 19px; font-weight: 800; flex: 1; }
 .dock .main .big { flex: 2; }
 .dock .main .btn:not(.big) { font-size: 15px; }
-.dock .minor { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dock .minor { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 .dock .minor .btn { flex-direction: column; gap: 0; font-size: 12px; line-height: 1.3; padding: 4px 2px; min-height: 48px; white-space: nowrap; }
 
 #scorerBar { position: fixed; z-index: 25; inset-inline: 12px; bottom: calc(146px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin-inline: auto; background: var(--raised); border: 1px solid var(--accent); border-radius: 14px; padding: 10px; box-shadow: 0 10px 30px #0007; display: flex; flex-direction: column; gap: 8px; }
@@ -207,7 +210,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
   .sheet { border-radius: 18px; max-height: 100%; }
   .live { border-radius: 18px 18px 0 0; }
 }
-@media (max-width: 420px) { .logo { width: 34px; height: 34px; } .brand { gap: 6px; } .brand h1 { font-size: 14px; } .brand small { font-size: 11px; } .tools { flex-basis: 192px; } .nav { font-size: 10px; } }
+@media (max-width: 420px) { .logo { width: 34px; height: 34px; } .brand { gap: 6px; } .brand h1 { font-size: 14px; } .brand small { font-size: 11px; } .tools { flex-basis: 150px; } .nav { font-size: 10px; } }
 @media (max-width: 370px) { .digits { font-size: 80px; } .brand small { display: none; } .brand .logo { display: none; } .trio .btn { flex-direction: column; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(30px); opacity: 0; } }
@@ -230,7 +233,6 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     </div>
     <nav class="tools" aria-label="أدوات">
       <button class="nav" data-act="draw"><span data-ic="shuffle"></span><span>القرعة</span></button>
-      <button class="nav" data-act="pens"><span data-ic="target"></span><span>الجزاء</span></button>
       <button class="nav" data-act="sessions"><span data-ic="history"></span><span>الجلسات</span></button>
       <button class="nav" data-act="settings"><span data-ic="gear"></span><span>الإعدادات</span></button>
     </nav>
@@ -257,8 +259,6 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
         </button>
       </div>
 
-      <div id="suggest"></div>
-
       <div class="extras">
         <div class="trio">
           <button class="btn" data-act="alert-new"><span data-ic="bell"></span>إضافة حدث</button>
@@ -276,6 +276,12 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       <div id="previous"></div>
     </section>
   </main>
+
+  <footer class="foot">
+    <p>تم عمل هذا البرنامج بواسطة عبد الرحمن أشرف باستخدام الذكاء الاصطناعي</p>
+    <p>لا تدع اللعب يُلهيك عن ذكر الله وعن الصلاة</p>
+    <p class="foot-last">أسألكم الدعاء لأمي</p>
+  </footer>
 
   <div id="scorerBar" hidden></div>
   <div class="dock" id="dock"></div>
@@ -355,6 +361,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
   T.openStoppage = (m) => m.stoppages.find((s) => s.end == null) || null;
   T.regularMs = (m) => (m.baseSec + m.extraSec) * 1000;
   T.totalMs = (m) => T.regularMs(m) + m.injurySec * 1000;
+  T.over = (m, now) => (m.status === 'running' || m.status === 'paused') && T.elapsed(m, now) >= T.totalMs(m);
   T.suggestions = (lostMs) => { const n = Math.floor(lostMs / 60000); return [n, n + 1]; };
 
   /* فترات اللعب الفعلي = فترات التشغيل ناقص فترات التوقف */
@@ -480,6 +487,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     theme: 'dark',
     quick: ['t30', 't60', 't120'],
     askScorer: true,
+    stopMode: 'stoppage', // stoppage | pause
   });
 
   const tpl = (id, kind, name, extra) => Object.assign({ id, kind, name }, extra);
@@ -582,6 +590,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       const ids = (s.match.teams || []).map((n) => (s.teams.find((t) => t.name === n) || {}).id);
       s.match.teamIds = ids[0] && ids[1] ? ids : K.pickPair(s.teams).map((t) => t.id);
     }
+    if (s.settings.suggestAt === 'before') s.settings.suggestAt = 'end';
     K.syncTeamDraw(s);
     return s;
   }
@@ -963,7 +972,8 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
         if (m.fired[key] || el < target) return;
         m.fired[key] = 1;
         K.log('timeup', text, { id: key, t: T.wallAt(m, target, now), matchMs: target });
-        if (title) K.notify(title, s.settings.sounds.end, sticky);
+        if (title && s.settings.suggestAt !== 'off') { K.play(s.settings.sounds.end); K.buzz([250, 120, 250]); }
+        else if (title) K.notify(title, s.settings.sounds.end, sticky);
         changed = true;
       };
       const reg = T.regularMs(m);
@@ -974,6 +984,8 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
         mark('tot-' + T.totalMs(m), T.totalMs(m), 'انتهاء الوقت بدل الضائع', 'انتهى الوقت بدل الضائع', true);
       }
     }
+
+    if (m.status === 'running' && s.settings.suggestAt !== 'off' && T.over(m, now) && m.promptDone !== T.totalMs(m) && !K.hasModal('timeUp')) K.openModal('timeUp');
 
     for (const t of s.timers) {
       if (t.status === 'running' && T.timerRemaining(t, now) <= 0) {
@@ -1132,8 +1144,15 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     }).join(''));
   }
 
-  function dock(m) {
+  /* زر التوقف الوحيد: إيقاف اللعب أو إيقاف مؤقت حسب الإعدادات */
+  K.stopButton = (m) => {
+    if (m.status === 'paused') return { act: 'pause', label: 'استئناف المباراة', ic: 'play', cls: 'primary' };
+    if (K.state.settings.stopMode === 'pause') return { act: 'pause', label: 'إيقاف مؤقت', ic: 'pause', cls: 'warn' };
     const stopped = !!T.openStoppage(m);
+    return { act: 'stoppage', label: stopped ? 'استئناف اللعب' : 'إيقاف اللعب', ic: stopped ? 'play' : 'hand', cls: stopped ? 'primary' : 'warn' };
+  };
+
+  function dock(m) {
     let main = '';
     let minor = '';
     const undo = btn('undo', 'تراجع', 'undo', '', K.state.undo.length ? '' : 'disabled');
@@ -1141,29 +1160,19 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       main = btn('start', 'بدء المباراة', 'play', 'primary big');
       minor = btn('duration', 'المدة', 'timer') + btn('teams', 'الفرق', 'edit') + undo + btn('end-session', 'إنهاء الجلسة', 'flag', '', K.state.session.matches.length ? '' : 'disabled');
     } else if (m.status === 'finished') {
-      main = btn('new-match', 'مباراة جديدة', 'new', 'primary big') + btn('pens', 'ركلات الجزاء', 'target');
+      const sc = T.score(m);
+      const tied = sc[0] === sc[1] || m.pens.kicks.length > 0;
+      main = btn('new-match', 'مباراة جديدة', 'new', (tied ? 'primary big' : 'primary big')) + (tied ? btn('pens', 'ركلات الترجيح', 'target') : '');
       minor = btn('score', 'تعديل النتيجة', 'edit') + btn('share-img', 'مشاركة صورة', 'share') + undo + btn('end-session', 'إنهاء الجلسة', 'flag', 'danger');
     } else {
-      const paused = m.status === 'paused';
-      main = paused
-        ? btn('pause', 'استئناف المباراة', 'play', 'primary big')
-        : btn('stoppage', stopped ? 'استئناف اللعب' : 'إيقاف اللعب', stopped ? 'play' : 'hand', (stopped ? 'primary' : 'warn') + ' big') + btn('pause', 'إيقاف مؤقت', 'pause');
-      minor = btn('add-time', 'إضافة وقت', 'plus') + btn('injury', 'بدل الضائع', 'timer') + undo + btn('end', 'إنهاء', 'flag', 'danger');
+      /* بعد انتهاء الوقت يصبح الإنهاء هو الأساسي ويصبح التوقف فرعيًا */
+      const st = K.stopButton(m);
+      const stop = (big) => btn(st.act, st.label, st.ic, st.cls + (big ? ' big' : ''));
+      const end = (big) => btn('end', big ? 'إنهاء المباراة' : 'إنهاء', 'flag', big ? 'danger solid big' : 'danger');
+      main = T.over(m, Date.now()) ? end(true) + stop(false) : stop(true) + end(false);
+      minor = btn('add-time', 'إضافة وقت', 'plus') + btn('injury', 'بدل الضائع', 'timer') + undo;
     }
     K.html($('dock'), '<div class="dock-in"><div class="main">' + main + '</div><div class="minor">' + minor + '</div></div>');
-  }
-
-  function suggestion(m, now) {
-    const s = K.state.settings;
-    const lost = T.lost(m, now);
-    const el = T.elapsed(m, now);
-    const from = T.regularMs(m) - (s.suggestAt === 'before' ? 60000 : 0);
-    const show = s.suggestAt !== 'off' && (m.status === 'running' || m.status === 'paused') && m.injurySec === 0 && lost >= 1000 && el >= from && K.dismissed !== m.id + ':' + T.regularMs(m);
-    if (!show) return K.html($('suggest'), '');
-    const [a, b] = T.suggestions(lost);
-    K.html($('suggest'), '<div class="suggest"><h3>اقتراح الوقت بدل الضائع · المهدر ' + K.ltr(K.fmt(lost)) + '</h3><div class="row">' +
-      btn('set-injury', K.minutes(a), '', 'warn', 'data-min="' + a + '"') + btn('set-injury', K.minutes(b), '', 'warn', 'data-min="' + b + '"') +
-      btn('injury', 'يدوي', 'edit') + '<button class="iconbtn" data-act="dismiss-suggest" aria-label="إخفاء">' + K.icon('x') + '</button></div></div>');
   }
 
   function timers(now) {
@@ -1216,7 +1225,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     K.text($('clockMain'), main);
     K.text($('clockPlus'), plus);
     /* الأرقام الطويلة مع الوقت الإضافي تحتاج خطًا أصغر */
-    $('clockMain').parentNode.style.fontSize = plus ? 'clamp(68px, 22vw, 124px)' : '';
+    $('clockMain').parentNode.style.fontSize = plus ? 'clamp(60px, 18vw, 118px)' : '';
 
     const other = countdown ? ['المنقضي', K.fmt(el)] : ['المتبقي', K.fmt(Math.max(0, total - el), true)];
     K.html($('clockSub'), '<span>' + other[0] + ' <b>' + K.ltr(other[1]) + '</b></span>' +
@@ -1295,11 +1304,11 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     header(m, now);
     board(m);
     clock(m, now);
-    suggestion(m, now);
     extras(m, now);
     report(m, now);
     previous();
     dock(m);
+    K._over = T.over(m, now);
     K.renderLive();
   };
 
@@ -1308,7 +1317,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     const m = K.state.match;
     const now = Date.now();
     clock(m, now);
-    suggestion(m, now);
+    if (T.over(m, now) !== K._over) { K._over = T.over(m, now); dock(m); }
     extras(m, now);
     report(m, now);
     K.renderLive();
@@ -1406,7 +1415,10 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     if (entry.focus && entry.focus.isConnected) entry.focus.focus({ preventScroll: true });
     if (!stack.length) document.body.style.overflow = '';
     else paint(stack[stack.length - 1]);
+    const def = K.modals[entry.name];
+    if (def && def.onClose) def.onClose(entry.params);
   };
+  K.hasModal = (name) => stack.some((e) => e.name === name);
   K.closeAll = () => { while (stack.length) K.closeModal(); };
   K.topModal = () => stack[stack.length - 1] || null;
   K.refreshModal = () => { const e = K.topModal(); if (e) paint(e); };
@@ -1421,8 +1433,10 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     const score = T.score(m);
     const open = T.openStoppage(m);
     let h = '<b dir="ltr" data-live="time"></b><span dir="ltr">' + score[0] + ' - ' + score[1] + '</span>';
-    if (m.status === 'running') h += '<span data-live="lost" style="color:var(--warn)"></span><button class="btn sm ' + (open ? 'primary' : 'warn') + '" data-act="stoppage">' + (open ? 'استئناف اللعب' : 'إيقاف اللعب') + '</button>';
-    else h += '<small>' + (m.status === 'paused' ? 'المباراة متوقفة' : m.status === 'finished' ? 'انتهت' : 'لم تبدأ') + '</small>';
+    if (m.status === 'running' || m.status === 'paused') {
+      const st = K.stopButton(m);
+      h += (m.status === 'running' ? '<span data-live="lost" style="color:var(--warn)"></span>' : '') + '<button class="btn sm ' + st.cls + '" data-act="' + st.act + '">' + st.label + '</button>';
+    } else h += '<small>' + (m.status === 'finished' ? 'انتهت' : 'لم تبدأ') + '</small>';
     K.html(el, h);
     el._h = h;
     el.querySelector('[data-live="time"]').textContent = K.fmt(T.elapsed(m, now));
@@ -1482,6 +1496,41 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
   K.acts['set-injury'] = (el) => { K.setInjury(Number(el.dataset.min) * 60); if (K.topModal()) K.closeModal(); };
   K.forms.injury = (d) => { K.setInjury(K.parseTime(d.min, d.sec)); K.closeModal(); };
 
+  /* نافذة نهاية الوقت: إنهاء المباراة أو إضافة وقت، والمؤقت يستمر في العد */
+  K.modals.timeUp = {
+    title: () => (K.state.match.injurySec ? 'انتهى الوقت بدل الضائع' : 'انتهى الوقت'),
+    onClose: () => {
+      const m = K.state.match;
+      if (T.over(m, Date.now()) && m.promptDone !== T.totalMs(m)) { m.promptDone = T.totalMs(m); K.save(); K.render(); }
+    },
+    body: () => {
+      const m = K.state.match;
+      const lost = T.lost(m, Date.now());
+      const first = m.injurySec === 0 && lost >= 1000;
+      let add;
+      if (first) {
+        const list = T.suggestions(lost).filter((n) => n > 0);
+        add = '<small>الوقت المهدر ' + K.ltr(K.fmt(lost)) + '. اختر ما يحتسبه الحكم:</small><div class="two">' +
+          list.map((n) => K.btn('set-injury', '+ ' + K.minutes(n), '', 'warn', 'data-min="' + n + '"')).join('') + '</div>';
+      } else {
+        add = '<div class="two">' + [1, 2].map((n) => K.btn('add-injury', '+ ' + K.minutes(n), '', 'warn', 'data-min="' + n + '"')).join('') + '</div>';
+      }
+      return '<p style="margin:0;text-align:center;font-weight:800;font-size:18px">' + K.esc(K.scoreLine(m)) + '</p>' +
+        K.btn('end-now', 'إنهاء المباراة', 'flag', 'danger solid block', 'style="min-height:56px;font-size:18px"') +
+        '<h3>أو أضف وقتًا (العد مستمر)</h3>' + add +
+        '<form data-form="timeUpAdd">' + K.timeFields(0) + '<button class="btn block" style="margin-top:10px">' + K.icon('plus') + 'إضافة وقت يدوي</button></form>' +
+        '<small>إغلاق النافذة يُبقي المؤقت يعدّ، ويصبح زر «إنهاء المباراة» هو الزر الأساسي.</small>';
+    },
+  };
+  K.forms.timeUpAdd = (d) => {
+    const sec = K.parseTime(d.min, d.sec);
+    if (!sec) return K.toast('أدخل مدة أكبر من صفر');
+    K.setInjury(K.state.match.injurySec + sec);
+    K.closeModal();
+  };
+  K.acts['add-injury'] = (el) => { K.setInjury(K.state.match.injurySec + Number(el.dataset.min) * 60); K.closeModal(); };
+  K.acts['end-now'] = () => { K.closeModal(); K.endMatch(); };
+
   K.modals.stoppages = {
     title: 'فترات توقف اللعب',
     body: () => {
@@ -1499,12 +1548,21 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     K.toast('حُذف التوقف', true);
   };
 
-  /* تعديل النتيجة والأهداف */
+  /* تعديل النتيجة والأهداف: للمباراة الحالية أو لمباراة محفوظة (params.sid / params.mid) */
+  const scoreTarget = (p) => {
+    p = p || (K.topModal() && K.topModal().params) || {};
+    if (p.sid) { const s = K.findSession(p.sid); return { m: s && s.matches.find((x) => x.id === p.mid), archived: true }; }
+    return { m: K.state.match, archived: false };
+  };
+  const edit = (label, fn) => (scoreTarget().archived ? (fn(), K.changed(), true) : K.commit(label, fn));
+
   K.modals.score = {
     title: 'تعديل النتيجة',
-    body: () => {
-      const m = K.state.match;
-      let h = m.goals.length ? '' : '<p class="empty">لا توجد أهداف مسجلة.</p>';
+    body: (p) => {
+      const { m } = scoreTarget(p);
+      if (!m) return '<p class="empty">حُذفت هذه المباراة.</p>';
+      let h = '<p style="margin:0;font-weight:800;text-align:center;font-size:17px">' + K.esc(K.scoreLine(m)) + '</p>';
+      h += m.goals.length ? '' : '<p class="empty">لا توجد أهداف مسجلة.</p>';
       h += '<div>' + m.goals.map((g) => '<form class="item" data-form="goalEdit" data-id="' + g.id + '"><span dir="ltr" class="num">' + K.ltr(T.stamp(m, g.matchMs)) + '</span>' +
         K.select('team', { 0: m.teams[0], 1: m.teams[1] }, g.team, 'data-autosubmit') +
         '<input type="text" name="scorer" value="' + K.esc(g.scorer) + '" placeholder="اسم المسجل" data-autosubmit maxlength="30">' +
@@ -1514,20 +1572,23 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     },
   };
   K.forms.goalEdit = (d, form) => {
-    const g = K.state.match.goals.find((x) => x.id === form.dataset.id);
+    const { m, archived } = scoreTarget();
+    const g = m && m.goals.find((x) => x.id === form.dataset.id);
     if (!g || (g.team === Number(d.team) && g.scorer === d.scorer.trim())) return;
-    K.commit('تعديل هدف', () => { const x = K.state.match.goals.find((v) => v.id === form.dataset.id); x.team = Number(d.team); x.scorer = d.scorer.trim(); });
-    K.toast('حُفظ التعديل', true);
+    edit('تعديل هدف', () => { const x = scoreTarget().m.goals.find((v) => v.id === form.dataset.id); x.team = Number(d.team); x.scorer = d.scorer.trim(); });
+    K.toast('حُفظ التعديل', !archived);
+    K.refreshModal();
   };
   K.acts['del-goal'] = (el) => {
-    K.commit('حذف هدف', () => { const m = K.state.match; m.goals = m.goals.filter((g) => g.id !== el.dataset.id); });
+    const { archived } = scoreTarget();
+    edit('حذف هدف', () => { const m = scoreTarget().m; m.goals = m.goals.filter((g) => g.id !== el.dataset.id); });
     K.refreshModal();
-    K.toast('حُذف الهدف', true);
+    K.toast('حُذف الهدف', !archived);
   };
   K.acts['add-goal-edit'] = (el) => {
     const team = Number(el.dataset.team);
-    K.commit('إضافة هدف', () => {
-      const m = K.state.match;
+    edit('إضافة هدف', () => {
+      const m = scoreTarget().m;
       const now = Date.now();
       m.goals.push({ id: K.uid(), team, t: m.endedAt ?? now, matchMs: T.elapsed(m, now), scorer: '' });
     });
@@ -1862,7 +1923,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
 
   /* ───── ضربات الجزاء ───── */
   K.modals.pens = {
-    title: 'ضربات الجزاء',
+    title: 'ركلات الترجيح',
     body: () => {
       const m = K.state.match;
       const p = m.pens;
@@ -1940,6 +2001,9 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
   const findSession = (sid) => allSessions().find((s) => s.id === sid);
   const findMatch = (sid, mid) => { const s = findSession(sid); return s && s.matches.find((m) => m.id === mid); };
 
+  K.findSession = findSession;
+  K.findMatch = findMatch;
+  K.acts['score-archived'] = (el) => K.openModal('score', { sid: el.dataset.sid, mid: el.dataset.mid });
   K.acts['copy-report'] = () => K.copyText(K.reportText(K.state.match));
   K.acts['save-report'] = () => K.saveFile('report-' + fileDate(Date.now()) + '.txt', K.reportText(K.state.match));
 
@@ -1973,7 +2037,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       const m = findMatch(p.sid, p.mid);
       if (!m) return '<p class="empty">حُذفت هذه المباراة.</p>';
       const d = 'data-sid="' + p.sid + '" data-mid="' + p.mid + '"';
-      return K.detailsHTML(m, m.endedAt || Date.now()) + '<div class="row">' + K.btn('share-img', 'مشاركة كصورة', 'share', 'primary', d) + K.btn('copy-match', 'نسخ', 'copy', '', d) + K.btn('save-match', 'تصدير كنص', 'save', '', d) + K.btn('del-match', 'حذف المباراة', 'trash', 'danger', d) + '</div>';
+      return K.btn('score-archived', 'تعديل النتيجة', 'edit', 'primary block', d) + K.detailsHTML(m, m.endedAt || Date.now()) + '<div class="row">' + K.btn('share-img', 'مشاركة كصورة', 'share', 'primary', d) + K.btn('copy-match', 'نسخ', 'copy', '', d) + K.btn('save-match', 'تصدير كنص', 'save', '', d) + K.btn('del-match', 'حذف المباراة', 'trash', 'danger', d) + '</div>';
     },
   };
   K.acts.sessions = () => K.openModal('sessions');
@@ -2032,12 +2096,13 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
         '<details open><summary>المباراة</summary><div>' +
         f('مدة المباراة الافتراضية (دقيقة)', K.input('baseMin', s.baseMin, 'type="number" min="1" max="120" data-setting')) +
         K.btn('teams', 'إدارة الفرق (' + K.state.teams.filter((t) => t.active).length + ' مفعّلة من ' + K.state.teams.length + ')', 'edit', 'block') +
+        f('زر التوقف أثناء المباراة', K.select('stopMode', { stoppage: 'إيقاف اللعب (يحسب الوقت المهدر)', pause: 'إيقاف مؤقت (يجمّد المباراة كلها)' }, s.stopMode, 'data-setting')) +
         f('عدد ركلات الجزاء', K.input('penCount', s.penCount, 'type="number" min="1" max="30" data-setting')) +
         K.check('askScorer', s.askScorer, 'اسأل عن اسم مسجل الهدف', 'data-setting') + '</div></details>' +
         '<details><summary>التنبيهات والأصوات</summary><div>' + K.check('soundOn', s.soundOn, 'تشغيل الأصوات', 'data-setting') + K.check('vibrate', s.vibrate, 'الاهتزاز (الهواتف المدعومة)', 'data-setting') +
         f('مستوى الصوت', '<input type="range" name="volume" min="0.1" max="1" step="0.1" value="' + s.volume + '" data-setting>') +
         sound('event', 'صوت الأحداث') + sound('goal', 'صوت الأهداف') + sound('end', 'صوت انتهاء الوقت والمباراة') + sound('timer', 'صوت انتهاء العداد') + '</div></details>' +
-        '<details><summary>الوقت بدل الضائع</summary><div>' + f('إظهار الاقتراح تلقائيًا', K.select('suggestAt', { end: 'عند انتهاء الوقت الأساسي', before: 'قبل انتهائه بدقيقة', off: 'لا، سأفتحه يدويًا' }, s.suggestAt, 'data-setting')) + '</div></details>' +
+        '<details><summary>نهاية الوقت</summary><div>' + f('عند انتهاء الوقت', K.select('suggestAt', { end: 'تظهر نافذة: إنهاء المباراة أو إضافة وقت', off: 'بدون نافذة، وزر الإنهاء هو الأساسي' }, s.suggestAt === 'off' ? 'off' : 'end', 'data-setting')) + '</div></details>' +
         '<details><summary>عرض الشاشة</summary><div>' + f('المؤقت الكبير يعرض', K.select('clockMode', { elapsed: 'الوقت المنقضي', remaining: 'الوقت المتبقي' }, s.clockMode, 'data-setting')) +
         f('المظهر', K.select('theme', { dark: 'داكن', light: 'فاتح' }, s.theme, 'data-setting')) + K.check('wake', s.wake, 'إبقاء الشاشة مضاءة أثناء المباراة', 'data-setting') + '</div></details>' +
         '<details><summary>الأزرار السريعة</summary><div><small>اختر القوالب التي تظهر في الشاشة الرئيسية</small>' +
@@ -2462,7 +2527,6 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     'add-time': () => K.openModal('addTime'),
     injury: () => K.openModal('injury'),
     stoppages: () => K.openModal('stoppages'),
-    'dismiss-suggest': () => { K.dismissed = K.state.match.id + ':' + K.time.regularMs(K.state.match); K.render(); },
     'toggle-report': () => { K.state.ui.reportOpen = !K.state.ui.reportOpen; K.save(); K.render(); },
     end: () => K.confirm({ title: 'إنهاء المباراة', text: 'النتيجة ' + K.scoreLine(K.state.match) + '. إنهاء المباراة الآن؟', ok: 'إنهاء المباراة', danger: true }, () => K.endMatch()),
     'new-match': () => { K.hideScorer(); K.newMatchNow(); K.toast('حُفظت المباراة السابقة'); window.scrollTo({ top: 0 }); },
