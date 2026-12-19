@@ -1170,7 +1170,9 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       const stop = (big) => btn(st.act, st.label, st.ic, st.cls + (big ? ' big' : ''));
       const end = (big) => btn('end', big ? 'إنهاء المباراة' : 'إنهاء', 'flag', big ? 'danger solid big' : 'danger');
       main = T.over(m, Date.now()) ? end(true) + stop(false) : stop(true) + end(false);
-      minor = btn('add-time', 'إضافة وقت', 'plus') + btn('injury', 'بدل الضائع', 'timer') + undo;
+      /* بعد انتهاء الوقت في وضع «إيقاف اللعب» يتاح الإيقاف المؤقت كزر فرعي */
+      const extraPause = T.over(m, Date.now()) && m.status === 'running' && K.state.settings.stopMode === 'stoppage';
+      minor = btn('add-time', 'إضافة وقت', 'plus') + btn('injury', 'بدل الضائع', 'timer') + (extraPause ? btn('pause', 'إيقاف مؤقت', 'pause') : '') + undo;
     }
     K.html($('dock'), '<div class="dock-in"><div class="main">' + main + '</div><div class="minor">' + minor + '</div></div>');
   }
@@ -1517,9 +1519,10 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
       }
       return '<p style="margin:0;text-align:center;font-weight:800;font-size:18px">' + K.esc(K.scoreLine(m)) + '</p>' +
         K.btn('end-now', 'إنهاء المباراة', 'flag', 'danger solid block', 'style="min-height:56px;font-size:18px"') +
+        (K.state.settings.stopMode === 'stoppage' && m.status === 'running' ? K.btn('pause-now', 'إيقاف مؤقت للمباراة', 'pause', 'warn block', 'style="min-height:52px;font-size:17px"') : '') +
         '<h3>أو أضف وقتًا (العد مستمر)</h3>' + add +
         '<form data-form="timeUpAdd">' + K.timeFields(0) + '<button class="btn block" style="margin-top:10px">' + K.icon('plus') + 'إضافة وقت يدوي</button></form>' +
-        '<small>إغلاق النافذة يُبقي المؤقت يعدّ، ويصبح زر «إنهاء المباراة» هو الزر الأساسي.</small>';
+        '<small>إغلاق النافذة يُبقي المؤقت يعدّ، ويصبح زر «إنهاء المباراة» هو الزر الأساسي. «إيقاف مؤقت» يجمّد المباراة كلها.</small>';
     },
   };
   K.forms.timeUpAdd = (d) => {
@@ -1529,6 +1532,7 @@ details > div { display: flex; flex-direction: column; gap: 10px; padding-top: 1
     K.closeModal();
   };
   K.acts['add-injury'] = (el) => { K.setInjury(K.state.match.injurySec + Number(el.dataset.min) * 60); K.closeModal(); };
+  K.acts['pause-now'] = () => { K.closeModal(); K.togglePause(); };
   K.acts['end-now'] = () => { K.closeModal(); K.endMatch(); };
 
   K.modals.stoppages = {
